@@ -42,7 +42,7 @@ public class ProductTest {
     @Test
     void testNomProduitObligatoire() {
         assertThrows(IllegalArgumentException.class, () -> {
-            new Product("", 10 );
+            new Product("riz", 10 );
         });
     }
 
