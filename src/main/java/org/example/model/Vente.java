@@ -4,11 +4,11 @@ import java.time.LocalDateTime;
 
 public class Vente {
     private int id;
-    private Product product;
-    private int quantite;
-    private double prixUnitaire;
-    private double montantTotal;
-    private LocalDateTime dateVente;
+    final Product product;
+    final int quantite;
+    final double prixUnitaire;
+    final double montantTotal;
+    final LocalDateTime dateVente;
 
     // Constructeur complet avec Product
     public Vente(int id, Product product, int quantite, double prixUnitaire) {

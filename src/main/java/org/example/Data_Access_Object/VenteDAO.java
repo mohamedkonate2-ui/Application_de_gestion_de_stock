@@ -7,7 +7,7 @@ import java.util.Optional;
 
 public class VenteDAO {
 
-    private String url = "jdbc:mysql://localhost:3306/inventory_db";
+    final String url = "jdbc:mysql://localhost:3306/inventory_db";
     private String username = "root";
     private String password = "password";
 
