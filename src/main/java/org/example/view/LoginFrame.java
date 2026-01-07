@@ -10,7 +10,7 @@ public class LoginFrame extends JFrame {
     private JTextField loginField;
     private JPasswordField passwordField;
     private JLabel messageLabel;
-    private UserDAO userDAO;
+    final UserDAO userDAO;
 
     public LoginFrame() {
         userDAO = new UserDAO();

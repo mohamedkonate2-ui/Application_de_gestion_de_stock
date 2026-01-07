@@ -11,7 +11,7 @@ public class VentePanel extends JPanel {
 
     private JTable venteTable;
     private DefaultTableModel tableModel;
-    private VenteDAO venteDAO;
+    final VenteDAO venteDAO;
 
     public VentePanel() {
         setLayout(new BorderLayout());

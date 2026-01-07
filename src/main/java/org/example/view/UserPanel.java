@@ -12,7 +12,7 @@ public class UserPanel extends JPanel {
 
     private JTable userTable;
     private DefaultTableModel tableModel;
-    private UserDAO userDAO;
+    final UserDAO userDAO;
 
     public UserPanel() {
         setLayout(new BorderLayout());
