@@ -2,18 +2,9 @@ package org.example.Data_Access_Object;
 
 import org.example.model.Vente;
 import java.sql.*;
-
 import java.util.Optional;
 
-public class VenteDAO {
-
-    final String url = "jdbc:mysql://localhost:3306/inventory_db";
-    private String username = "root";
-    private String password = "password";
-
-    private Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(url, username, password);
-    }
+public abstract class VenteDAO {
 
     public Vente create(Vente vente) {
         String sql = "INSERT INTO ventes (nom_produit, quantite, prix_unitaire, montant_total, date_vente) " +
@@ -36,6 +27,7 @@ public class VenteDAO {
             }
 
             return vente;
+
         } catch (SQLException e) {
             throw new RuntimeException("Erreur lors de la création de la vente", e);
         }
@@ -61,10 +53,12 @@ public class VenteDAO {
             }
 
             return Optional.empty();
+
         } catch (SQLException e) {
             throw new RuntimeException("Erreur lors de la recherche de la vente", e);
         }
     }
 
-    // Autres méthodes CRUD...
+    // ✅ Fourni par les sous-classes
+    protected abstract Connection getConnection() throws SQLException;
 }
