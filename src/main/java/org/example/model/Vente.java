@@ -4,11 +4,12 @@ import java.time.LocalDateTime;
 
 public class Vente {
     private int id;
-    final Product product;
-    final int quantite;
-    final double prixUnitaire;
-    final double montantTotal;
-    final LocalDateTime dateVente;
+    private final Product product;
+    private final String nomProduit;
+    private final int quantite;
+    private final double prixUnitaire;
+    private final double montantTotal;
+    private LocalDateTime dateVente;
 
     // Constructeur complet avec Product
     public Vente(int id, Product product, int quantite, double prixUnitaire) {
@@ -29,6 +30,7 @@ public class Vente {
 
         this.id = id;
         this.product = product;
+        this.nomProduit = product.getNom();
         this.quantite = quantite;
         this.prixUnitaire = prixUnitaire;
         this.montantTotal = quantite * prixUnitaire;
@@ -38,12 +40,12 @@ public class Vente {
         product.vendre(quantite);
     }
 
-    // ✅ Constructeur simplifié pour les tests (SANS prix et SANS id)
+    // Constructeur simplifié pour les tests (SANS prix et SANS id)
     public Vente(Product product, int quantite) {
-        this(0, product, quantite, 0.0);
+        this(0, product, quantite, product != null ? product.getQuantiteSortie() : 0.0);
     }
 
-    // ✅ Constructeur avec String (SANS chaînage this())
+    // ✅ Constructeur avec String (pour VenteDAO - lecture depuis la BD)
     public Vente(int id, String nomProduit, int quantite, double prixUnitaire) {
         if (nomProduit == null || nomProduit.trim().isEmpty()) {
             throw new IllegalArgumentException("Le nom du produit ne peut pas être vide");
@@ -56,12 +58,43 @@ public class Vente {
         }
 
         this.id = id;
-        this.product = null; // Pas d'objet Product
+        this.product = null; // Pas d'objet Product complet
+        this.nomProduit = nomProduit;
         this.quantite = quantite;
         this.prixUnitaire = prixUnitaire;
         this.montantTotal = quantite * prixUnitaire;
         this.dateVente = LocalDateTime.now();
-        // ⚠️ Pas d'appel à product.vendre() car product est null
+    }
+
+    // ✅ Constructeur avec montant total et date (pour lire depuis la BD)
+    public Vente(int id, String nomProduit, int quantite, double prixUnitaire, double montantTotal, LocalDateTime dateVente) {
+        // ⚠️ Permettre un nom vide pour les produits supprimés
+        if (nomProduit == null) {
+            nomProduit = "[Produit inconnu]";
+        }
+        if (nomProduit.trim().isEmpty()) {
+            nomProduit = "[Produit supprimé]";
+        }
+        if (quantite <= 0) {
+            throw new IllegalArgumentException("La quantité doit être positive");
+        }
+        if (prixUnitaire < 0) {
+            throw new IllegalArgumentException("Le prix ne peut pas être négatif");
+        }
+        if (montantTotal < 0) {
+            throw new IllegalArgumentException("Le montant total ne peut pas être négatif");
+        }
+        if (dateVente == null) {
+            throw new IllegalArgumentException("La date de vente ne peut pas être null");
+        }
+
+        this.id = id;
+        this.product = null;
+        this.nomProduit = nomProduit;
+        this.quantite = quantite;
+        this.prixUnitaire = prixUnitaire;
+        this.montantTotal = montantTotal;
+        this.dateVente = dateVente;
     }
 
     // Getters
@@ -74,8 +107,8 @@ public class Vente {
     }
 
     public String getNomProduit() {
-        // ✅ Gérer le cas où product est null
-        return product != null ? product.getNom() : "Produit inconnu";
+        return nomProduit != null ? nomProduit :
+                (product != null ? product.getNom() : "Produit inconnu");
     }
 
     public int getQuantite() {
@@ -94,14 +127,18 @@ public class Vente {
         return dateVente;
     }
 
+    // Setters
     public void setId(int id) {
         this.id = id;
     }
 
+    public void setDateVente(LocalDateTime dateVente) {
+        this.dateVente = dateVente;
+    }
+
     @Override
     public String toString() {
-        String nomProduit = product != null ? product.getNom() : "Produit inconnu";
-        return String.format("Vente #%d - %s: %d unité(s) × %.2f€ = %.2f€",
-                id, nomProduit, quantite, prixUnitaire, montantTotal);
+        return String.format("Vente #%d - %s: %d unité(s) × %.2f = %.2f",
+                id, getNomProduit(), quantite, prixUnitaire, montantTotal);
     }
 }
