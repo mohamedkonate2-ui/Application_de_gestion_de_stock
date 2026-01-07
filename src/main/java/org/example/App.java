@@ -1,13 +1,15 @@
 package org.example;
 
-/**
- * Hello world!
- *
- */
-public class App 
-{
-    public static void main( String[] args )
-    {
-        System.out.println( "Hello World!" );
+import org.example.view.LoginFrame;
+
+import javax.swing.*;
+
+public class App {
+    public static void main(String[] args) {
+        // ⚡ Toujours lancer Swing dans le thread Event Dispatch
+        SwingUtilities.invokeLater(() -> {
+            LoginFrame loginFrame = new LoginFrame();
+            loginFrame.setVisible(true);
+        });
     }
 }

@@ -40,4 +40,29 @@ public class User {
     public String getPassword() {
             return password;
     }
+
+    public void setPrenom(String prenom) {
+
+    }
+
+    public void setId(int id) {
+
+    }
+
+    public void setNom(String nom) {
+
+    }
+
+    public void setLogin(String login) {
+
+    }
+
+    public void setPassword(String password) {
+
+    }
+
+    public Object getId( ) {
+
+        return null;
+    }
 }
