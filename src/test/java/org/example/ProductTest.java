@@ -42,7 +42,7 @@ public class ProductTest {
     @Test
     void testNomProduitObligatoire() {
         assertThrows(IllegalArgumentException.class, () -> {
-            new Product("riz", 10 );
+            new Product("riz", 10 ,10);
         });
     }
 
@@ -50,7 +50,7 @@ public class ProductTest {
     @Test
     void testQuantiteNegativeInterdite() {
         assertThrows(IllegalArgumentException.class, () -> {
-            new Product("Riz", -5 );
+            new Product("Riz", -5 ,3 );
         });
     }
 

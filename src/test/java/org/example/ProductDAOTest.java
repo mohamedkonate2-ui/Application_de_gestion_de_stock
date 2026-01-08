@@ -7,6 +7,8 @@ import org.example.model.Product;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,7 +20,12 @@ public class ProductDAOTest {
 
     @BeforeEach
     void setUp() {
-        productDAO = new ProductDAO();
+        productDAO = new ProductDAO() {
+            @Override
+            protected Connection getConnection() throws SQLException {
+                return null;
+            }
+        };
         product1 = new Product("Sucre", 50, 10);
         product2 = new Product("Riz", 100, 20);
     }

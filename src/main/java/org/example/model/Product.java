@@ -1,53 +1,59 @@
 package org.example.model;
 
 public class Product {
-    private String nom;
-    private int quantiteEntree;
-    private int quantiteSortie;
 
-    public Product(String nom, int quantiteEntree, int quantiteSortie) {
-        if (nom == null || nom.trim().isEmpty()) {
-            throw new IllegalArgumentException("Le nom du produit ne peut pas être vide");
-        }
-        if (quantiteEntree < 0) {
-            throw new IllegalArgumentException("La quantité ne peut pas être négative");
-        }
-        if (quantiteSortie < 0) {
-            throw new IllegalArgumentException("La quantité sortie ne peut pas être négative");
-        }
+    private int id;
+    private String nom;
+    private double prix;
+    private int stockRestant;
+
+    // 🔹 Création
+    public Product(String nom, double prix, int stockRestant) {
+        if (nom == null || nom.trim().isEmpty())
+            throw new IllegalArgumentException("Nom invalide");
+        if (prix <= 0)
+            throw new IllegalArgumentException("Prix invalide");
+        if (stockRestant < 0)
+            throw new IllegalArgumentException("Stock invalide");
 
         this.nom = nom;
-        this.quantiteEntree = quantiteEntree;
-        this.quantiteSortie = quantiteSortie;
+        this.prix = prix;
+        this.stockRestant = stockRestant;
     }
 
-    public Product(String nom, int quantiteEntree) {
-        this(nom, quantiteEntree, 0);
+    // 🔹 Chargement DB
+    public Product(int id, String nom, double prix, int stockRestant) {
+        this(nom, prix, stockRestant);
+        this.id = id;
     }
 
-    public int getStockRestant() {
-        return quantiteEntree - quantiteSortie;
+    // ================= GETTERS =================
+    public int getId() { return id; }
+    public String getNom() { return nom; }
+    public double getPrix() { return prix; }
+    public int getStockRestant() { return stockRestant; }
+
+    // ================= SETTERS =================
+    public void setId(int id) { this.id = id; }
+    public void setNom(String nom) { this.nom = nom; }
+    public void setPrix(double prix) { this.prix = prix; }
+    public void setStockRestant(int stockRestant) { this.stockRestant = stockRestant; }
+
+    @Override
+    public String toString() {
+        return nom + " | Prix: " + prix + " | Stock: " + stockRestant;
     }
 
-    public void vendre(int quantite) {
-        if (quantite <= 0) {
-            throw new IllegalArgumentException("La quantité à vendre doit être positive");
-        }
-        if (getStockRestant() < quantite) {
-            throw new IllegalArgumentException("Stock insuffisant pour cette vente");
-        }
-        this.quantiteSortie += quantite;
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Product && ((Product) o).id == this.id;
     }
 
-    public String getNom() {
-        return nom;
+    @Override
+    public int hashCode() {
+        return Integer.hashCode(id);
     }
 
-    public int getQuantiteEntree() {
-        return quantiteEntree;
-    }
 
-    public int getQuantiteSortie() {
-        return quantiteSortie;
-    }
+
 }
