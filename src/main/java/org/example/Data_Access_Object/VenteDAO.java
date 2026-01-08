@@ -1,48 +1,39 @@
 package org.example.Data_Access_Object;
 
-import org.example.model.Product;
 import org.example.model.Vente;
 import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public abstract class VenteDAO {
 
-    /**
-     * Crée une nouvelle vente avec un objet Product complet
-     * Le trigger MySQL mettra automatiquement à jour le stock
-     */
+    // ================= CREATE =================
     public Vente create(Vente vente) {
         if (vente == null) {
             throw new IllegalArgumentException("La vente ne peut pas être null");
         }
 
-        // Vérifier si on a un Product ou juste un nom
-        Product product = vente.getProduct();
-        if (product == null) {
-            throw new IllegalArgumentException("Le produit ne peut pas être null pour créer une vente");
-        }
-
-        String sql = "INSERT INTO ventes (produit_id, quantite, prix_unitaire, montant_total, date_vente) " +
-                "VALUES (?, ?, ?, ?, ?)";
+        // ✅ IMPORTANT : Inclure produit_id dans l'insertion
+        String sql = "INSERT INTO ventes (produit_id, nom_produit, quantite, prix_unitaire, montant_total, date_vente) " +
+                "VALUES (?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            stmt.setInt(1, product.getId());
-            stmt.setInt(2, vente.getQuantite());
-            stmt.setDouble(3, vente.getPrixUnitaire());
-            stmt.setDouble(4, vente.getMontantTotal());
-            stmt.setTimestamp(5, Timestamp.valueOf(vente.getDateVente()));
+            stmt.setInt(1, vente.getProduitId());        // ✅ ID du produit
+            stmt.setString(2, vente.getNomProduit());
+            stmt.setInt(3, vente.getQuantite());
+            stmt.setDouble(4, vente.getPrixUnitaire());
+            stmt.setDouble(5, vente.getMontantTotal());
+            stmt.setTimestamp(6, Timestamp.valueOf(vente.getDateVente()));
 
             stmt.executeUpdate();
 
-            // Récupérer l'ID généré
-            ResultSet rs = stmt.getGeneratedKeys();
-            if (rs.next()) {
-                vente.setId(rs.getInt(1));
+            try (ResultSet rs = stmt.getGeneratedKeys()) {
+                if (rs.next()) {
+                    vente.setId(rs.getInt(1));
+                }
             }
 
             return vente;
@@ -52,98 +43,88 @@ public abstract class VenteDAO {
         }
     }
 
-    /**
-     * Trouve une vente par son ID
-     */
-    public Optional<Vente> findById(int id) {
-        String sql = "SELECT v.*, p.nom AS nom_produit " +
-                "FROM ventes v " +
-                "JOIN products p ON v.produit_id = p.id " +
-                "WHERE v.id = ?";
+    // ✅ Version avec connexion fournie (pour transactions)
+    public Vente create(Vente vente, Connection conn) throws SQLException {
+        if (vente == null) {
+            throw new IllegalArgumentException("La vente ne peut pas être null");
+        }
 
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
+        String sql = "INSERT INTO ventes (produit_id, nom_produit, quantite, prix_unitaire, montant_total, date_vente) " +
+                "VALUES (?, ?, ?, ?, ?, ?)";
 
-            stmt.setInt(1, id);
-            ResultSet rs = stmt.executeQuery();
+        try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            if (rs.next()) {
-                Vente vente = mapResultSetToVente(rs);
-                return Optional.of(vente);
+            stmt.setInt(1, vente.getProduitId());
+            stmt.setString(2, vente.getNomProduit());
+            stmt.setInt(3, vente.getQuantite());
+            stmt.setDouble(4, vente.getPrixUnitaire());
+            stmt.setDouble(5, vente.getMontantTotal());
+            stmt.setTimestamp(6, Timestamp.valueOf(vente.getDateVente()));
+
+            stmt.executeUpdate();
+
+            try (ResultSet rs = stmt.getGeneratedKeys()) {
+                if (rs.next()) {
+                    vente.setId(rs.getInt(1));
+                }
             }
 
-            return Optional.empty();
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors de la recherche de la vente", e);
+            return vente;
         }
     }
 
-    /**
-     * Récupère toutes les ventes avec JOIN pour avoir le nom du produit
-     */
+    // ================= FIND ALL =================
     public List<Vente> findAll() {
-        // ✅ Utiliser LEFT JOIN pour inclure les ventes même si le produit a été supprimé
-        String sqlWithId = "SELECT v.*, p.nom AS nom_produit " +
-                "FROM ventes v " +
-                "LEFT JOIN products p ON v.produit_id = p.id " +
-                "ORDER BY v.date_vente DESC";
-
-        // Fallback : ancienne structure avec nom_produit directement
-        String sqlWithName = "SELECT * FROM ventes ORDER BY date_vente DESC";
-
+        String sql = "SELECT * FROM ventes ORDER BY date_vente DESC";
         List<Vente> ventes = new ArrayList<>();
 
         try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement()) {
-
-            ResultSet rs = null;
-            try {
-                // Essayer d'abord avec la nouvelle structure (produit_id)
-                rs = stmt.executeQuery(sqlWithId);
-            } catch (SQLException e) {
-                // Si ça échoue, essayer avec l'ancienne structure
-                System.err.println("⚠️ La colonne produit_id n'existe pas encore. Utilisation de nom_produit.");
-                rs = stmt.executeQuery(sqlWithName);
-            }
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
 
             while (rs.next()) {
-                try {
-                    Vente vente = mapResultSetToVente(rs);
-                    ventes.add(vente);
-                } catch (SQLException e) {
-                    // Ignorer les ventes invalides et continuer
-                    System.err.println("⚠️ Vente ignorée: " + e.getMessage());
-                }
+                Vente vente = new Vente(
+                        rs.getInt("id"),
+                        rs.getInt("produit_id"),        // ✅ Récupérer produit_id
+                        rs.getString("nom_produit"),
+                        rs.getInt("quantite"),
+                        rs.getDouble("prix_unitaire"),
+                        rs.getDouble("montant_total"),
+                        rs.getTimestamp("date_vente").toLocalDateTime()
+                );
+                ventes.add(vente);
             }
 
             return ventes;
 
         } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors de la récupération des ventes: " + e.getMessage(), e);
+            throw new RuntimeException("Erreur lors de la récupération des ventes", e);
         }
     }
 
-    /**
-     * Récupère les ventes d'un produit spécifique
-     */
+    // ================= FIND BY PRODUCT =================
     public List<Vente> findByProductId(int produitId) {
-        String sql = "SELECT v.*, p.nom AS nom_produit " +
-                "FROM ventes v " +
-                "JOIN products p ON v.produit_id = p.id " +
-                "WHERE v.produit_id = ? " +
-                "ORDER BY v.date_vente DESC";
+        String sql = "SELECT * FROM ventes WHERE produit_id = ? ORDER BY date_vente DESC";
         List<Vente> ventes = new ArrayList<>();
 
         try (Connection conn = getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setInt(1, produitId);
-            ResultSet rs = stmt.executeQuery();
 
-            while (rs.next()) {
-                Vente vente = mapResultSetToVente(rs);
-                ventes.add(vente);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    Vente vente = new Vente(
+                            rs.getInt("id"),
+                            rs.getInt("produit_id"),
+                            rs.getString("nom_produit"),
+                            rs.getInt("quantite"),
+                            rs.getDouble("prix_unitaire"),
+                            rs.getDouble("montant_total"),
+                            rs.getTimestamp("date_vente").toLocalDateTime()
+                    );
+                    ventes.add(vente);
+                }
             }
 
             return ventes;
@@ -153,27 +134,30 @@ public abstract class VenteDAO {
         }
     }
 
-    /**
-     * Récupère les ventes par période
-     */
-    public List<Vente> findByDateRange(LocalDateTime startDate, LocalDateTime endDate) {
-        String sql = "SELECT v.*, p.nom AS nom_produit " +
-                "FROM ventes v " +
-                "JOIN products p ON v.produit_id = p.id " +
-                "WHERE v.date_vente BETWEEN ? AND ? " +
-                "ORDER BY v.date_vente DESC";
+    // ================= FIND BY DATE RANGE =================
+    public List<Vente> findByDateRange(LocalDateTime debut, LocalDateTime fin) {
+        String sql = "SELECT * FROM ventes WHERE date_vente BETWEEN ? AND ? ORDER BY date_vente DESC";
         List<Vente> ventes = new ArrayList<>();
 
         try (Connection conn = getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            stmt.setTimestamp(1, Timestamp.valueOf(startDate));
-            stmt.setTimestamp(2, Timestamp.valueOf(endDate));
-            ResultSet rs = stmt.executeQuery();
+            stmt.setTimestamp(1, Timestamp.valueOf(debut));
+            stmt.setTimestamp(2, Timestamp.valueOf(fin));
 
-            while (rs.next()) {
-                Vente vente = mapResultSetToVente(rs);
-                ventes.add(vente);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    Vente vente = new Vente(
+                            rs.getInt("id"),
+                            rs.getInt("produit_id"),
+                            rs.getString("nom_produit"),
+                            rs.getInt("quantite"),
+                            rs.getDouble("prix_unitaire"),
+                            rs.getDouble("montant_total"),
+                            rs.getTimestamp("date_vente").toLocalDateTime()
+                    );
+                    ventes.add(vente);
+                }
             }
 
             return ventes;
@@ -183,29 +167,9 @@ public abstract class VenteDAO {
         }
     }
 
-    /**
-     * Supprime une vente (le trigger restaurera automatiquement le stock)
-     */
-    public boolean delete(int id) {
-        String sql = "DELETE FROM ventes WHERE id = ?";
-
-        try (Connection conn = getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setInt(1, id);
-            int rowsAffected = stmt.executeUpdate();
-            return rowsAffected > 0;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Erreur lors de la suppression de la vente", e);
-        }
-    }
-
-    /**
-     * Calcule le total des ventes
-     */
-    public double calculateTotalSales() {
-        String sql = "SELECT COALESCE(SUM(montant_total), 0) AS total FROM ventes";
+    // ================= GET TOTAL SALES =================
+    public double getTotalSales() {
+        String sql = "SELECT SUM(montant_total) as total FROM ventes";
 
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement();
@@ -214,7 +178,6 @@ public abstract class VenteDAO {
             if (rs.next()) {
                 return rs.getDouble("total");
             }
-
             return 0.0;
 
         } catch (SQLException e) {
@@ -222,9 +185,22 @@ public abstract class VenteDAO {
         }
     }
 
-    /**
-     * Compte le nombre total de ventes
-     */
+    // ================= DELETE =================
+    public boolean delete(int id) {
+        String sql = "DELETE FROM ventes WHERE id = ?";
+
+        try (Connection conn = getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, id);
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            throw new RuntimeException("Erreur lors de la suppression de la vente", e);
+        }
+    }
+
+    // ================= COUNT =================
     public int count() {
         String sql = "SELECT COUNT(*) FROM ventes";
 
@@ -235,7 +211,6 @@ public abstract class VenteDAO {
             if (rs.next()) {
                 return rs.getInt(1);
             }
-
             return 0;
 
         } catch (SQLException e) {
@@ -243,50 +218,6 @@ public abstract class VenteDAO {
         }
     }
 
-    /**
-     * Convertit un ResultSet en objet Vente
-     * Utilise le constructeur avec String (sans objet Product complet)
-     */
-    private Vente mapResultSetToVente(ResultSet rs) throws SQLException {
-        int id = rs.getInt("id");
-
-        // ✅ Essayer différents noms de colonnes possibles
-        String nomProduit = null;
-        try {
-            nomProduit = rs.getString("nom_produit");
-        } catch (SQLException e) {
-            // Si nom_produit n'existe pas, essayer "nom"
-            try {
-                nomProduit = rs.getString("nom");
-            } catch (SQLException e2) {
-                // Dernière tentative avec le nom de la colonne p.nom du JOIN
-                System.err.println("⚠️ Colonnes disponibles dans le ResultSet:");
-                ResultSetMetaData metaData = rs.getMetaData();
-                for (int i = 1; i <= metaData.getColumnCount(); i++) {
-                    System.err.println("  - " + metaData.getColumnName(i) + " = " + rs.getString(i));
-                }
-            }
-        }
-
-        // ⚠️ Si le nom est null ou vide, utiliser un nom par défaut
-        if (nomProduit == null || nomProduit.trim().isEmpty()) {
-            System.err.println("⚠️ ATTENTION: La vente ID " + id + " a un produit sans nom. Produit probablement supprimé.");
-            nomProduit = "[Produit supprimé ou inconnu]";
-        }
-
-        int quantite = rs.getInt("quantite");
-        double prixUnitaire = rs.getDouble("prix_unitaire");
-        double montantTotal = rs.getDouble("montant_total");
-        LocalDateTime dateVente = rs.getTimestamp("date_vente").toLocalDateTime();
-
-        // Utiliser le constructeur complet avec tous les paramètres
-        Vente vente = new Vente(id, nomProduit, quantite, prixUnitaire, montantTotal, dateVente);
-
-        return vente;
-    }
-
-    /**
-     * Méthode abstraite à implémenter par les sous-classes
-     */
+    // ================= CONNECTION =================
     protected abstract Connection getConnection() throws SQLException;
 }

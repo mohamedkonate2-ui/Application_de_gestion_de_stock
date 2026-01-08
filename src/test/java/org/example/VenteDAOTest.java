@@ -5,6 +5,7 @@ import org.example.model.Vente;
 import org.junit.jupiter.api.*;
 
 import java.sql.*;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,7 +59,7 @@ public class VenteDAOTest {
 
     @Test
     void testCreateVente() {
-        Vente vente = new Vente(0, "Clavier", 2, 50.0);
+        Vente vente = new Vente(0, "Clavier", 2, 50.0,20, LocalDateTime.now());
 
         Vente saved = venteDAO.create(vente);
 

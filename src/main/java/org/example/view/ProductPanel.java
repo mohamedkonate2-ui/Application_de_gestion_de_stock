@@ -28,7 +28,7 @@ public class ProductPanel extends JPanel {
             protected Connection getConnection() throws SQLException {
                 String url = "jdbc:mysql://localhost:3306/gestion_stock_v1";
                 String user = "root";
-                String password = ""; // Configurez votre mot de passe
+                String password = "";
                 return DriverManager.getConnection(url, user, password);
             }
         };
@@ -51,9 +51,9 @@ public class ProductPanel extends JPanel {
         headerPanel.add(alerteLabel, BorderLayout.SOUTH);
         add(headerPanel, BorderLayout.NORTH);
 
-        // 🔹 Table des produits
+        // 🔹 Table des produits (avec colonne ID cachée)
         tableModel = new DefaultTableModel(
-                new Object[]{"Nom", "Réserve", "Vendu"}, 0
+                new Object[]{"ID", "Nom", "Prix Vente", "Stock"}, 0
         ) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -63,6 +63,11 @@ public class ProductPanel extends JPanel {
         productTable = new JTable(tableModel);
         productTable.setRowHeight(25);
 
+        // Cacher la colonne ID (mais garder les données)
+        productTable.getColumnModel().getColumn(0).setMinWidth(0);
+        productTable.getColumnModel().getColumn(0).setMaxWidth(0);
+        productTable.getColumnModel().getColumn(0).setWidth(0);
+
         // 🔹 Renderer personnalisé pour l'alerte visuelle
         productTable.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
@@ -71,25 +76,21 @@ public class ProductPanel extends JPanel {
                                                            int row, int column) {
                 Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 
-                // Récupérer la quantité vendue (stock restant - colonne 2)
-                Object stockObj = table.getValueAt(row, 2);
+                // Récupérer le stock (colonne 3)
+                Object stockObj = table.getValueAt(row, 3);
                 int stock = stockObj instanceof Integer ? (Integer) stockObj : ((Number) stockObj).intValue();
 
                 // 🚨 ALERTE : Colorer en rouge si stock < SEUIL_ALERTE
                 if (stock < SEUIL_ALERTE) {
                     if (isSelected) {
-                        // Ligne sélectionnée avec alerte
                         c.setBackground(new Color(220, 100, 100));
                         c.setForeground(Color.WHITE);
                     } else {
-                        // Ligne non sélectionnée avec alerte
                         c.setBackground(new Color(255, 200, 200));
-                        c.setForeground(new Color(139, 0, 0)); // Rouge foncé
+                        c.setForeground(new Color(139, 0, 0));
                     }
-                    // Mettre en gras le texte
                     setFont(getFont().deriveFont(Font.BOLD));
                 } else {
-                    // Ligne normale
                     if (isSelected) {
                         c.setBackground(table.getSelectionBackground());
                         c.setForeground(table.getSelectionForeground());
@@ -187,9 +188,10 @@ public class ProductPanel extends JPanel {
             } else {
                 for (Product product : products) {
                     tableModel.addRow(new Object[]{
-                            product.getNom(),
-                            product.getQuantiteEntree(),
-                            product.getStockRestant()
+                            product.getId(),        // Colonne 0 (cachée)
+                            product.getNom(),       // Colonne 1
+                            String.format("%.2f", product.getPrix()), // ✅ CORRIGÉ
+                            product.getStockRestant() // Colonne 3
                     });
                 }
             }
@@ -210,8 +212,8 @@ public class ProductPanel extends JPanel {
 
         Object[] message = {
                 "Nom du produit :", nomField,
-                "Réserve :", prixField,
-                "Vendu :", stockField
+                "Prix de vente :", prixField,
+                "Stock initial :", stockField
         };
 
         int option = JOptionPane.showConfirmDialog(this, message, "Ajouter un produit", JOptionPane.OK_CANCEL_OPTION);
@@ -233,8 +235,8 @@ public class ProductPanel extends JPanel {
                     throw new IllegalArgumentException("Le stock ne peut pas être négatif");
                 }
 
-                // Vérifier si le produit existe déjà
-                if (productDAO.exists(nom)) {
+                // ✅ CORRIGÉ : Vérifier si le produit existe déjà
+                if (productDAO.findByName(nom).isPresent()) {
                     throw new IllegalArgumentException("Un produit avec ce nom existe déjà");
                 }
 
@@ -280,25 +282,27 @@ public class ProductPanel extends JPanel {
             return;
         }
 
-        String nomActuel = (String) tableModel.getValueAt(row, 0);
-        Object prixObj = tableModel.getValueAt(row, 1);
-        double prixActuel = prixObj instanceof Double ? (Double) prixObj : ((Number) prixObj).doubleValue();
-        int stockActuel = (int) tableModel.getValueAt(row, 2);
+        // ✅ CORRIGÉ : Récupérer l'ID depuis la colonne cachée
+        int id = (int) tableModel.getValueAt(row, 0);
+        String nomActuel = (String) tableModel.getValueAt(row, 1);
+        String prixStr = (String) tableModel.getValueAt(row, 2);
+        double prixActuel = Double.parseDouble(prixStr.replace(",", "."));
+        int stockActuel = (int) tableModel.getValueAt(row, 3);
 
-        JTextField prixField = new JTextField(String.valueOf(prixActuel));
+        JTextField prixField = new JTextField(String.format("%.2f", prixActuel));
         JTextField stockField = new JTextField(String.valueOf(stockActuel));
 
         Object[] message = {
                 "Produit : " + nomActuel,
-                "Réserve :", prixField,
-                "Vendu :", stockField
+                "Prix de vente :", prixField,
+                "Stock :", stockField
         };
 
         int option = JOptionPane.showConfirmDialog(this, message, "Modifier le produit", JOptionPane.OK_CANCEL_OPTION);
 
         if (option == JOptionPane.OK_OPTION) {
             try {
-                double nouveauPrix = Double.parseDouble(prixField.getText().trim());
+                double nouveauPrix = Double.parseDouble(prixField.getText().trim().replace(",", "."));
                 int nouveauStock = Integer.parseInt(stockField.getText().trim());
 
                 if (nouveauPrix <= 0) {
@@ -308,8 +312,9 @@ public class ProductPanel extends JPanel {
                     throw new IllegalArgumentException("Le stock ne peut pas être négatif");
                 }
 
-                Product updatedProduct = new Product(nomActuel, nouveauPrix, nouveauStock);
-                boolean success = productDAO.update(nomActuel, updatedProduct);
+                // ✅ CORRIGÉ : Créer le produit avec l'ID
+                Product updatedProduct = new Product(id, nomActuel, nouveauPrix, nouveauStock);
+                boolean success = productDAO.update(updatedProduct);
 
                 if (success) {
                     // Alerte si le nouveau stock est faible
@@ -355,7 +360,9 @@ public class ProductPanel extends JPanel {
             return;
         }
 
-        String nom = (String) tableModel.getValueAt(row, 0);
+        // ✅ CORRIGÉ : Récupérer l'ID et le nom
+        int id = (int) tableModel.getValueAt(row, 0);
+        String nom = (String) tableModel.getValueAt(row, 1);
 
         int choice = JOptionPane.showConfirmDialog(this,
                 "Supprimer le produit \"" + nom + "\" ?\n\n" +
@@ -366,7 +373,8 @@ public class ProductPanel extends JPanel {
 
         if (choice == JOptionPane.YES_OPTION) {
             try {
-                boolean deleted = productDAO.delete(nom);
+                // ✅ CORRIGÉ : Utiliser delete(int id)
+                boolean deleted = productDAO.delete(id);
 
                 if (deleted) {
                     tableModel.removeRow(row);
@@ -383,8 +391,12 @@ public class ProductPanel extends JPanel {
 
             } catch (RuntimeException e) {
                 // Afficher le message d'erreur détaillé (pour les contraintes de clé étrangère)
+                String errorMsg = e.getMessage();
+                if (errorMsg != null && errorMsg.contains("foreign key")) {
+                    errorMsg = "Impossible de supprimer ce produit car il est référencé dans des ventes.";
+                }
                 JOptionPane.showMessageDialog(this,
-                        e.getMessage(),
+                        errorMsg,
                         "Suppression impossible",
                         JOptionPane.WARNING_MESSAGE);
             } catch (Exception e) {

@@ -135,4 +135,14 @@ public class UserPanel extends JPanel {
             }
         }
     }
+
+
+    public void refreshData() {
+        loadVentes();
+    }
+
+    private void loadVentes() {
+        refreshData();
+    }
+
 }
